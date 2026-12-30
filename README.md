@@ -82,7 +82,7 @@ Server trả luôn giao diện web đã build (`web/dist`), nên chỉ cần m�
 
 ### Đánh thức server mỗi giờ (miễn phí)
 
-Để giá được kiểm đều và Supabase Free không tạm dừng DB sau khoảng 7 ngày không dùng, tạo một lịch ở [cron-job.org](https://cron-job.org) (miễn phí):
+App Android đã tự gọi server (mục Widget Android), nên phần này là **dự phòng, không bắt buộc**: dùng khi điện thoại chặn app chạy nền hoặc tắt lâu ngày. Để giá được kiểm đều và Supabase Free không tạm dừng DB sau khoảng 7 ngày không dùng, tạo một lịch ở [cron-job.org](https://cron-job.org) (miễn phí):
 
 1. Đăng ký tài khoản → **Create cronjob**.
 2. URL: `https://<địa chỉ GoldFolio>/api/health`.
@@ -121,7 +121,7 @@ App `android/` hiện tổng tài sản, lãi/lỗ và giá mua vào · bán ra 
 - **Cài:** trong GoldFolio vào **Widget** → Tạo mã widget → Chép mã kết nối; trên điện thoại tải APK ở Releases, cài, mở app, dán mã, Lưu, rồi thêm widget ra màn hình chính.
 - **App = GoldFolio trong app:** sau khi dán mã, mở app (hoặc bấm vào số liệu trên widget) là mở GoldFolio trong app (webview), đăng nhập một lần rồi nhớ. Menu ⋮ có "Cài đặt widget" (dán lại mã) và "Thêm widget".
 - **Mã kết nối** = `<địa chỉ GoldFolio>#<mã widget>`. Server chỉ lưu bản băm SHA-256 của mã.
-- **Cập nhật:** Android tự làm mới khoảng 30 phút một lần; bấm dòng giờ trên widget để làm mới ngay. Lỗi mạng hoặc server đang ngủ thì widget giữ số cũ và ghi lỗi.
+- **Cập nhật:** widget tự làm mới khoảng 30 phút một lần; app còn có lịch riêng mỗi giờ, chạy cả khi không có widget trên màn hình. Bấm dòng giờ trên widget để làm mới ngay. Dòng "Tự cập nhật …" cũ nhiều tiếng thì có thể điện thoại đang chặn app: menu ⋮ → Cài đặt widget → "Cho phép chạy nền". Lỗi mạng hoặc server đang ngủ thì widget giữ số cũ và ghi lỗi.
 - **Khoá ký và cập nhật trong app:** Khoá ký cố định: lần build đầu GitHub Actions tự tạo `android/release-key.p12` và lưu vào repo; mật khẩu là Secret `ANDROID_KEYSTORE_PASSWORD` nếu có, không có thì dùng mật khẩu ghi sẵn trong workflow (app cá nhân, chấp nhận khoá công khai, user chốt 2026-11-18). Từ đó bản mới cài đè được bản cũ: app tự hỏi "Có bản mới" mỗi ngày một lần, hoặc menu ⋮ → "Kiểm tra cập nhật". Chuyển từ bản ký khoá debug cũ sang khoá cố định thì phải gỡ app một lần cuối. **Không** đặt hay đổi Secret sau khi khoá đã tạo (mật khẩu khác thì build lỗi); không xoá file khoá (mọi máy phải gỡ app cài lại).
 
 ## Nguồn giá

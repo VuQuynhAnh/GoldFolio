@@ -41,6 +41,8 @@ class MainActivity : Activity() {
         setContentView(root)
         WebScreen.setup(this, web, connection.origin) { loading -> progress.visibility = if (loading) View.VISIBLE else View.GONE }
         if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl("${connection.origin}/")
+        // Người đã kết nối từ bản cũ chưa có lịch mỗi giờ: mở app là bật
+        RefreshJob.ensurePeriodic(this)
         Updater.checkDaily(this)
     }
 

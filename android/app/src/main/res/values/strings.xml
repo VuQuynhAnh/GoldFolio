@@ -11,6 +11,12 @@
     <string name="widget_tap_refresh">Bấm để cập nhật ⟳</string>
     <string name="widget_no_price">Chưa có giá</string>
 
+    <string name="auto_updated_at">Tự cập nhật %1$s</string>
+    <string name="auto_updated_never">Chưa tự cập nhật lần nào</string>
+    <string name="background_restricted">Điện thoại đang chặn GoldFolio chạy nền, nên số liệu chỉ đổi khi bấm tay.</string>
+    <string name="background_hint">Giờ này cũ nhiều tiếng thì có thể điện thoại đang chặn app: bấm nút dưới, vào phần pin và cho phép chạy nền, tự khởi chạy.</string>
+    <string name="battery_settings">Cho phép chạy nền</string>
+
     <string name="title">Kết nối GoldFolio</string>
     <string name="guide">Trong GoldFolio, vào Widget → Tạo mã widget → Chép mã kết nối, rồi dán vào ô dưới đây.</string>
     <string name="code_hint">Dán mã kết nối</string>

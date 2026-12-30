@@ -16,6 +16,7 @@ object Prefs {
     private const val TOKEN = "token"
     private const val DATA = "data"
     private const val ERROR = "error"
+    private const val AUTO_UPDATED_AT = "auto_updated_at"
 
     /** Tiền tố mã widget do server cấp */
     private const val TOKEN_PREFIX = "gfw_"
@@ -46,7 +47,7 @@ object Prefs {
 
     /** Kết nối mới: bỏ số liệu của kết nối cũ để không hiện nhầm tài sản */
     fun saveConnection(ctx: Context, c: Connection) {
-        prefs(ctx).edit().putString(ORIGIN, c.origin).putString(TOKEN, c.token).remove(DATA).remove(ERROR).apply()
+        prefs(ctx).edit().putString(ORIGIN, c.origin).putString(TOKEN, c.token).remove(DATA).remove(ERROR).remove(AUTO_UPDATED_AT).apply()
     }
 
     fun clear(ctx: Context) {
@@ -59,6 +60,13 @@ object Prefs {
 
     fun saveData(ctx: Context, json: String) {
         prefs(ctx).edit().putString(DATA, json).remove(ERROR).commit()
+    }
+
+    /** Lần gần nhất app tự lấy được số liệu, không tính lúc người dùng bấm; chưa có thì null */
+    fun autoUpdatedAt(ctx: Context): Long? = prefs(ctx).getLong(AUTO_UPDATED_AT, 0L).takeIf { it > 0 }
+
+    fun saveAutoUpdated(ctx: Context, at: Long) {
+        prefs(ctx).edit().putLong(AUTO_UPDATED_AT, at).commit()
     }
 
     fun saveError(ctx: Context, message: String) {

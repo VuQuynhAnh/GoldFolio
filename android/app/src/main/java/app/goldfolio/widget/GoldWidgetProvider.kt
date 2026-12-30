@@ -10,6 +10,9 @@ import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONException
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Widget 4x2: tổng tài sản, lãi/lỗ, mỗi kim loại một dòng giá mua vào · bán ra và lãi/lỗ.
@@ -19,14 +22,15 @@ class GoldWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(ctx: Context, manager: AppWidgetManager, ids: IntArray) {
         render(ctx)
-        RefreshJob.schedule(ctx)
+        RefreshJob.schedule(ctx, manual = false)
+        RefreshJob.ensurePeriodic(ctx)
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
         super.onReceive(ctx, intent)
         if (intent.action == ACTION_REFRESH) {
             render(ctx, refreshing = true)
-            RefreshJob.schedule(ctx)
+            RefreshJob.schedule(ctx, manual = true)
         }
     }
 
@@ -119,8 +123,14 @@ class GoldWidgetProvider : AppWidgetProvider() {
                 error != null -> "⚠ $error · $priceTime"
                 else -> "$priceTime  ⟳"
             }
-            views.setTextViewText(R.id.status, status)
+            // Giá không đổi thì "Giá lúc" đứng yên; dòng này cho biết app vẫn đang tự gọi hay đã bị máy chặn
+            views.setTextViewText(R.id.status, "$status\n${autoUpdatedText(ctx)}")
             return views
+        }
+
+        fun autoUpdatedText(ctx: Context): String {
+            val at = Prefs.autoUpdatedAt(ctx) ?: return ctx.getString(R.string.auto_updated_never)
+            return ctx.getString(R.string.auto_updated_at, SimpleDateFormat("HH:mm dd/MM", Locale.ROOT).format(Date(at)))
         }
 
         private fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(

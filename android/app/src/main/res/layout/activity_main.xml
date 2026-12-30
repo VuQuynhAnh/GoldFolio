@@ -82,6 +82,21 @@
             android:minHeight="48dp"
             android:text="@string/pin" />
 
+        <TextView
+            android:id="@+id/auto_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/battery"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
+            android:text="@string/battery_settings" />
+
         <Button
             android:id="@+id/disconnect"
             android:layout_width="match_parent"

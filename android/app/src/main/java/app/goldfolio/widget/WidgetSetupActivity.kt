@@ -1,11 +1,15 @@
 package app.goldfolio.widget
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.appwidget.AppWidgetManager
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -23,6 +27,8 @@ class WidgetSetupActivity : Activity() {
     private lateinit var pin: Button
     private lateinit var disconnect: Button
     private lateinit var open: Button
+    private lateinit var autoStatus: TextView
+    private lateinit var battery: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,6 +39,12 @@ class WidgetSetupActivity : Activity() {
         pin = findViewById(R.id.pin)
         disconnect = findViewById(R.id.disconnect)
         open = findViewById(R.id.open)
+        autoStatus = findViewById(R.id.auto_status)
+        battery = findViewById(R.id.battery)
+        // Mỗi hãng đặt mục pin một chỗ; trang thông tin ứng dụng thì máy nào cũng có và dẫn tới mục đó
+        battery.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        }
         open.setOnClickListener {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
             finish()
@@ -49,11 +61,30 @@ class WidgetSetupActivity : Activity() {
                 .requestPinAppWidget(ComponentName(this, GoldWidgetProvider::class.java), null, null)
         }
         disconnect.setOnClickListener {
+            RefreshJob.cancelPeriodic(this)
             Prefs.clear(this)
             GoldWidgetProvider.render(this)
             showState()
+            showAutoUpdate()
         }
         showState()
+    }
+
+    /** Quay lại từ cài đặt pin thì hiện ngay trạng thái mới */
+    override fun onResume() {
+        super.onResume()
+        showAutoUpdate()
+    }
+
+    /** Cho biết app có tự gọi được không, để phân biệt "giá không đổi" với "bị điện thoại chặn chạy nền" */
+    private fun showAutoUpdate() {
+        val visibility = if (Prefs.connection(this) != null) View.VISIBLE else View.GONE
+        autoStatus.visibility = visibility
+        battery.visibility = visibility
+        val restricted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            getSystemService(ActivityManager::class.java).isBackgroundRestricted
+        val hint = getString(if (restricted) R.string.background_restricted else R.string.background_hint)
+        autoStatus.text = "${GoldWidgetProvider.autoUpdatedText(this)}\n$hint"
     }
 
     private fun showState() {
@@ -72,6 +103,7 @@ class WidgetSetupActivity : Activity() {
             return
         }
         Prefs.saveConnection(this, connection)
+        RefreshJob.ensurePeriodic(this)
         input.setText("")
         save.isEnabled = false
         status.text = getString(R.string.checking)
@@ -89,6 +121,7 @@ class WidgetSetupActivity : Activity() {
             runOnUiThread {
                 save.isEnabled = true
                 showState()
+                showAutoUpdate()
                 status.text = message
             }
         }.start()
