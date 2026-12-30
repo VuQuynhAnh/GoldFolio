@@ -143,4 +143,22 @@ describe("widget màn hình chính (HOLD-UC02)", () => {
     await widget("gfw_sai").expect(401);
     await widget("khong-phai-ma-widget").expect(401);
   });
+
+  // SC: HOLD-UC02-SC7
+  it("giá đã cũ thì lấy giá mới ngay trong lần gọi đó; nguồn lỗi thì trả giá cũ", async () => {
+    let clock = NOW;
+    prices = new PriceService(db, [source], () => clock);
+    app = createApp({ db, prices, now: () => clock, priceMaxAgeMin: 15 });
+    const agent = await login();
+    const { token } = (await agent.post("/api/widget/token").expect(201)).body;
+    const goldBuy = async () => (await widget(token).expect(200)).body.metals[0].price.buy;
+
+    source.live = [goldSection("2026-11-02", "09:55", 13_600_000, 13_900_000)];
+    expect(await goldBuy()).toBe(13_600_000);
+
+    clock = new Date(NOW.getTime() + 60 * 60_000);
+    source.live = [];
+    source.liveErrors = ["gold: mất mạng"];
+    expect(await goldBuy()).toBe(13_600_000);
+  });
 });

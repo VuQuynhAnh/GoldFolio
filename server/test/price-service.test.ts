@@ -128,3 +128,54 @@ describe("giá tại thời điểm mua (PRICE-BR-004)", () => {
     expect(source.dailyCalls).toEqual([]);
   });
 });
+
+describe("giá đủ mới trước khi trả cho widget (PRICE-BR-010)", () => {
+  const MAX_AGE = 15 * 60_000;
+  let clock: Date;
+  let src: FakeSource;
+  let svc: PriceService;
+
+  beforeEach(async () => {
+    const freshDb = await testDb();
+    clock = new Date("2026-11-02T03:00:00.000Z");
+    src = new FakeSource();
+    src.live = [goldSection("2026-11-02", "09:00", 13_550_000, 13_850_000)];
+    svc = new PriceService(freshDb, [src], () => clock);
+  });
+
+  it("chỉ gọi nguồn khi lần kiểm gần nhất đã quá hạn", async () => {
+    await svc.ensureFreshLive(MAX_AGE, 5_000);
+    clock = new Date(clock.getTime() + 14 * 60_000);
+    await svc.ensureFreshLive(MAX_AGE, 5_000);
+    expect(src.liveCalls).toBe(1);
+    clock = new Date(clock.getTime() + 60_000);
+    await svc.ensureFreshLive(MAX_AGE, 5_000);
+    expect(src.liveCalls).toBe(2);
+  });
+
+  it("nhiều lượt hỏi cùng lúc (kể cả lịch lấy giá) chỉ gọi nguồn một lần", async () => {
+    await Promise.all([svc.refreshLive("phuquy"), svc.ensureFreshLive(MAX_AGE, 5_000), svc.ensureFreshLive(MAX_AGE, 5_000)]);
+    expect(src.liveCalls).toBe(1);
+  });
+
+  it("nguồn trả lời quá lâu thì thôi chờ, lượt lấy giá vẫn chạy tiếp", async () => {
+    let open!: () => void;
+    src.liveGate = new Promise((r) => (open = r));
+    await svc.ensureFreshLive(MAX_AGE, 20);
+    expect(svc.lastCheckedAt()).toBeNull();
+    open();
+    await svc.refreshLive("phuquy");
+    expect(src.liveCalls).toBe(1);
+    expect(svc.lastCheckedAt()).toBe(clock.toISOString());
+  });
+
+  it("nguồn lỗi thì không ném lỗi, không tính là đã kiểm để lần sau thử lại", async () => {
+    src.liveGate = Promise.reject(new Error("mất mạng"));
+    await svc.ensureFreshLive(MAX_AGE, 5_000);
+    src.liveGate = undefined;
+    src.liveErrors = ["silver: lỗi"];
+    await svc.ensureFreshLive(MAX_AGE, 5_000);
+    expect(svc.lastCheckedAt()).toBeNull();
+    expect(src.liveCalls).toBe(2);
+  });
+});

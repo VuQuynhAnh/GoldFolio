@@ -78,15 +78,28 @@ Server trả luôn giao diện web đã build (`web/dist`), nên chỉ cần m�
 | Biến môi trường | `DATABASE_URL`, `NODE_ENV=production` (cookie chỉ gửi qua HTTPS); `DB_SSL_CA` bỏ trống; `GEMINI_API_KEY` nếu muốn bật AI nhận định. **Không** đặt `PORT`, Render tự cấp |
 
 - `--include=dev` là bắt buộc: có `NODE_ENV=production` thì `npm ci` bỏ qua devDependencies (vite, tailwind…) và build web hỏng.
-- Gói Free ngủ sau 15 phút không có truy cập: lần mở đầu chậm 30–50 giây, lúc ngủ không lấy giá 15 phút/lần (giá theo ngày vẫn tự bù khi cần).
+- Gói Free ngủ sau 15 phút không có truy cập: lần mở đầu chậm khoảng 1 phút, lúc ngủ không lấy giá 15 phút/lần. Widget hỏi lúc giá đã cũ thì server lấy giá mới trước khi trả.
+
+### Đánh thức server mỗi giờ (miễn phí)
+
+Để giá được kiểm đều và Supabase Free không tạm dừng DB sau khoảng 7 ngày không dùng, tạo một lịch ở [cron-job.org](https://cron-job.org) (miễn phí):
+
+1. Đăng ký tài khoản → **Create cronjob**.
+2. URL: `https://<địa chỉ GoldFolio>/api/health`.
+3. Lịch tuỳ chỉnh (Custom), múi giờ `Asia/Ho_Chi_Minh`: giờ **6 đến 22**, phút **0 và 2**, mọi ngày. Dạng crontab: `0,2 6-22 * * *`.
+4. Thông báo: bật báo khi lịch bị tự tắt. Báo khi lỗi thì chỉ bật nếu đặt được "sau 3 lần lỗi liên tiếp".
+
+- **Vì sao gọi hai lượt:** lượt phút 0 đánh thức server và **thường báo timeout, đó là bình thường** (cron-job.org chỉ chờ 30 giây); lượt phút 2 phải thành công. Chỉ gọi một lượt thì lịch lỗi liên tục và bị tự tắt.
+- **Chi phí:** 34 lượt/ngày, server thức khoảng 150 giờ/tháng (chưa tính lúc bạn mở web và widget), trong hạn mức 750 giờ. Hết giờ thì Render tạm dừng service tới đầu tháng sau chứ không tính tiền. Vượt băng thông hoặc phút build mà workspace **có gắn thẻ** thì Render tính thêm tiền; muốn chắc chắn 0 đồng thì đừng gắn thẻ.
 
 ## API
 
-Mọi API trừ `/api/auth/*` và `GET /api/widget` cần đăng nhập (cookie `sid`). Lỗi trả `{ error, fields? }`, thông báo tiếng Việt.
+Mọi API trừ `/api/auth/*`, `GET /api/health` và `GET /api/widget` cần đăng nhập (cookie `sid`). Lỗi trả `{ error, fields? }`, thông báo tiếng Việt.
 
 | Method · path | Việc |
 |---|---|
 | `POST /api/auth/register` · `login` · `logout`, `GET /api/auth/me` | Tài khoản |
+| `GET /api/health` | Cho lịch bên ngoài đánh thức server, không cần đăng nhập: `{ ok, priceCheckedAt }`; DB lỗi thì 503 |
 | `GET /api/brands` | Thương hiệu + sản phẩm chọn được |
 | `GET /api/prices/suggest?productId&date&time` | Gợi ý đơn giá mua (giá bán ra tại thời điểm mua) |
 | `POST /api/purchases/batch` | Thêm tài sản nhiều sản phẩm một lần `{ purchaseDate, purchaseTime, note, items: [...] }`; mỗi dòng một lần mua, một dòng sai thì không lưu dòng nào (lỗi dạng `items.<i>.<ô>`) |

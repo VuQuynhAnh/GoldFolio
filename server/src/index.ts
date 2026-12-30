@@ -28,11 +28,13 @@ await seedCatalog(db);
 const sources = [new PhuQuySource()];
 // Tải bù giá theo ngày nghỉ 1,5 giây giữa hai lần hỏi để không dồn request vào nguồn (R-SRC-02)
 const prices = new PriceService(db, sources, undefined, 1500);
-if (process.env.PRICE_FETCH_ENABLED !== "0") {
+const priceIntervalMin = Number(process.env.PRICE_INTERVAL_MIN ?? 15);
+const priceFetchEnabled = process.env.PRICE_FETCH_ENABLED !== "0";
+if (priceFetchEnabled) {
   startPriceScheduler(
     prices,
     sources.map((s) => s.brandCode),
-    Number(process.env.PRICE_INTERVAL_MIN ?? 15),
+    priceIntervalMin,
   );
 }
 
@@ -46,6 +48,13 @@ if (!trendModel) console.log("AI nhận định xu hướng đang tắt (chưa c
 
 // Có bản build web (npm run build) thì server trả luôn giao diện, chạy một service trên Render
 const webDist = fileURLToPath(new URL("../../web/dist", import.meta.url));
-createApp({ db, prices, trendModel, chatModel: trendModel, webDist: existsSync(webDist) ? webDist : undefined }).listen(port, () => {
+createApp({
+  db,
+  prices,
+  trendModel,
+  chatModel: trendModel,
+  webDist: existsSync(webDist) ? webDist : undefined,
+  priceMaxAgeMin: priceFetchEnabled ? priceIntervalMin : undefined,
+}).listen(port, () => {
   console.log(`GoldFolio server chạy ở http://localhost:${port}`);
 });

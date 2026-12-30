@@ -44,15 +44,20 @@ export async function productId(db: Db, brandCode: string, code: string): Promis
   return row.id;
 }
 
-/** Nguồn giá giả: trả bảng do test đặt, đếm số lần hỏi giá theo ngày. */
+/** Nguồn giá giả: trả bảng do test đặt, đếm số lần hỏi giá hiện tại và giá theo ngày. */
 export class FakeSource implements PriceSource {
   brandCode = "phuquy";
   live: LiveSection[] = [];
   liveErrors: string[] = [];
   daily = new Map<string, SourceTable | null>();
   dailyCalls: string[] = [];
+  liveCalls = 0;
+  /** Đặt để giả nguồn trả lời chậm: lượt lấy giá chờ promise này */
+  liveGate: Promise<void> | undefined;
 
   async fetchLive() {
+    this.liveCalls++;
+    await this.liveGate;
     return { sections: this.live, errors: this.liveErrors };
   }
 

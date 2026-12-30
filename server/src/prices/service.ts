@@ -45,6 +45,10 @@ export class PriceService {
   private backfills = new Map<string, Promise<number>>();
   /** Ngày (VN) đã tải bù xong theo thương hiệu */
   private backfilledOn = new Map<string, string>();
+  /** Lượt lấy giá hiện tại đang chạy theo thương hiệu: lịch lấy giá và widget dùng chung, không gọi nguồn trùng */
+  private refreshes = new Map<string, Promise<{ saved: number; errors: string[] }>>();
+  /** Lần gần nhất lấy đủ bảng giá, không lỗi. Khác giờ của ảnh chụp: giá không đổi thì không có ảnh chụp mới */
+  private checkedAt = new Map<string, Date>();
 
   constructor(
     private db: Db,
@@ -98,8 +102,48 @@ export class PriceService {
    * Lấy bảng giá hiện tại của một thương hiệu và lưu thành ảnh chụp.
    * Phần nào lỗi thì giữ nguyên ảnh chụp cũ của phần đó (PRICE-BR-003);
    * bảng giống hệt lần trước thì không lưu thêm (PRICE-BR-002).
+   * Đang có lượt lấy giá của thương hiệu này thì trả lại đúng lượt đó (PRICE-BR-010).
    */
-  async refreshLive(brandCode: string): Promise<{ saved: number; errors: string[] }> {
+  refreshLive(brandCode: string): Promise<{ saved: number; errors: string[] }> {
+    const running = this.refreshes.get(brandCode);
+    if (running) return running;
+    const job = this.fetchAndSaveLive(brandCode)
+      .then((result) => {
+        if (result.errors.length === 0) this.checkedAt.set(brandCode, this.now());
+        return result;
+      })
+      .finally(() => this.refreshes.delete(brandCode));
+    this.refreshes.set(brandCode, job);
+    return job;
+  }
+
+  /** Lần kiểm giá thành công gần nhất kể từ khi server khởi động (ISO); chưa có thì null */
+  lastCheckedAt(): string | null {
+    const times = [...this.checkedAt.values()].map((d) => d.toISOString()).sort();
+    return times.at(-1) ?? null;
+  }
+
+  /**
+   * Bảo đảm giá không cũ quá `maxAgeMs` trước khi trả cho widget (PRICE-BR-010): server vừa thức
+   * dậy thì giá trong DB là của lần thức trước. Chờ tối đa `waitMs`; quá giờ hoặc nguồn lỗi thì
+   * thôi, bên gọi dùng giá cũ (PRICE-BR-003). Không bao giờ ném lỗi.
+   */
+  async ensureFreshLive(maxAgeMs: number, waitMs: number): Promise<void> {
+    const stale = [...this.sources.keys()].filter((code) => {
+      const at = this.checkedAt.get(code);
+      return !at || this.now().getTime() - at.getTime() >= maxAgeMs;
+    });
+    if (stale.length === 0) return;
+    const refresh = Promise.all(
+      stale.map((code) => this.refreshLive(code).catch((err) => console.warn(`[giá ${code}] lỗi lấy giá mới cho widget:`, err))),
+    );
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<void>((resolve) => (timer = setTimeout(resolve, waitMs)));
+    await Promise.race([refresh, timeout]);
+    clearTimeout(timer);
+  }
+
+  private async fetchAndSaveLive(brandCode: string): Promise<{ saved: number; errors: string[] }> {
     const source = this.sources.get(brandCode);
     if (!source) return { saved: 0, errors: [`Thương hiệu ${brandCode} chưa có nguồn giá`] };
     const brandId = await this.brandId(brandCode);
